@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Monitoring PAI — SMKN 8</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230D4A35' stroke='%23C8A252' stroke-width='2.5'/%3E%3Ctext x='32' y='38' text-anchor='middle' fill='%23FFFFFF' font-family='sans-serif' font-weight='800' font-size='18'%3EPAI%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <div id="loading-overlay" class="hidden">
+    <div class="loader-card">
+      <div class="spinner"></div>
+      <p id="loading-text">Memuat data...</p>
+    </div>
+  </div>
+
+  <!-- ===================== HALAMAN LOGIN SPLIT-SCREEN ===================== -->
+  <section id="login-view" class="login-split-shell">
+    <!-- PANEL KIRI: FORM LOGIN -->
+    <div class="login-panel-left">
+      <div class="login-form-container">
+        <div class="login-header-top">
+          <span class="school-eyebrow">SMKN 8 &middot; Pendidikan Agama Islam</span>
+          <h1 class="login-heading">Portal Monitoring PAI</h1>
+          <p class="login-lead">Masuk untuk mengakses materi, penilaian, dan kehadiran pembelajaran.</p>
+        </div>
+
+        <div id="role-tabs" class="role-tabs">
+          <button type="button" class="role-tab active" data-role="siswa">Siswa</button>
+          <button type="button" class="role-tab" data-role="guru">Guru PAI</button>
+        </div>
+
+        <div id="admin-secret-badge" class="admin-secret-badge hidden">
+          <span>Portal Administrator</span>
+          <button type="button" id="exit-admin-login" class="btn-link">Kembali</button>
+        </div>
+
+        <!-- LOGO PAI BERPUTAR DI TEMPAT (TEPAT DI ATAS ID & PASSWORD) -->
+        <div class="pai-logo-stage">
+          <div class="pai-logo-spinner" id="secret-admin-trigger" title="Pendidikan Agama Islam — SMKN 8">
+            <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo PAI">
+              <circle cx="48" cy="48" r="44" fill="url(#paiBgGrad)" stroke="#C69F4E" stroke-width="2.2"/>
+              <circle cx="48" cy="48" r="39" stroke="rgba(255,255,255,0.2)" stroke-width="1" stroke-dasharray="3 3"/>
+              <rect x="24" y="24" width="48" height="48" rx="4" stroke="rgba(229,199,123,0.75)" stroke-width="1.5" fill="rgba(255,255,255,0.06)"/>
+              <rect x="24" y="24" width="48" height="48" rx="4" transform="rotate(45 48 48)" stroke="rgba(229,199,123,0.75)" stroke-width="1.5" fill="rgba(255,255,255,0.06)"/>
+              <circle cx="48" cy="48" r="24" fill="#093626" stroke="#E5C77B" stroke-width="1.4"/>
+              <text x="48" y="55" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="19" letter-spacing="1.6">PAI</text>
+              <defs>
+                <linearGradient id="paiBgGrad" x1="8" y1="8" x2="88" y2="88" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#145A40"/>
+                  <stop offset="1" stop-color="#072D1F"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        <form id="login-form" class="login-form">
+          <div class="form-group">
+            <label for="login-id" id="login-id-label">NIS / ID Siswa</label>
+            <input type="text" id="login-id" required autocomplete="username" placeholder="Masukkan NIS atau ID" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="login-password" required autocomplete="current-password" placeholder="Masukkan password" />
+              <button type="button" id="toggle-login-pw" class="pw-toggle-btn" aria-label="Tampilkan atau sembunyikan password" title="Lihat / Sembunyikan Password">
+                <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full btn-lg">Masuk ke Portal</button>
+        </form>
+
+        <div id="qr-login-section" class="qr-login-section">
+          <div class="divider"><span>atau masuk cepat</span></div>
+          <button type="button" id="btn-open-qr-scanner" class="btn btn-outline btn-full">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h6"></path>
+            </svg>
+            Scan QR Code Kartu Akun
+          </button>
+        </div>
+
+        <footer class="login-footer">
+          <small>&copy; <span id="footer-year"></span> SMKN 8 &middot; Sistem Informasi Pembelajaran PAI</small>
+        </footer>
+      </div>
+    </div>
+
+    <!-- PANEL KANAN: GAMBAR YANG DIATUR DARI PORTAL ADMIN -->
+    <div class="login-panel-right" id="login-hero-panel">
+      <img id="login-hero-img" class="login-hero-img hidden" alt="Tampilan Portal PAI SMKN 8" />
+      <div class="login-hero-fallback" id="login-hero-fallback">
+        <div class="hero-frame">
+          <span class="hero-kicker">SMKN 8</span>
+          <h2 class="hero-title">Pendidikan Agama Islam</h2>
+          <div class="hero-rule"></div>
+          <p class="hero-caption">Portal terpadu monitoring pembelajaran, kehadiran, bahan ajar, dan evaluasi peserta didik.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== APLIKASI UTAMA ===================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-mini">PAI</div>
+          <div>
+            <strong>Portal PAI</strong>
+            <small id="sidebar-role-badge">SMKN 8</small>
+          </div>
+        </div>
+        <button type="button" id="btn-close-sidebar" class="icon-btn icon-btn-dark mobile-only" aria-label="Tutup Menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-user">
+        <div class="avatar" id="user-avatar">U</div>
+        <div class="user-meta">
+          <strong id="user-name">-</strong>
+          <small id="user-sub">-</small>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btn-refresh-data" class="btn btn-sidebar-ghost btn-full">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Sinkronkan Data
+        </button>
+        <button type="button" id="btn-logout" class="btn btn-sidebar-danger btn-full">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Keluar
+        </button>
+      </div>
+    </aside>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-open-sidebar" class="icon-btn mobile-only" aria-label="Buka Menu">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h2 id="page-title">Ringkasan</h2>
+            <p id="page-subtitle" class="page-subtitle">Portal Monitoring PAI SMKN 8</p>
+          </div>
+        </div>
+        <div class="topbar-right" id="topbar-actions"></div>
+      </header>
+
+      <div id="main-content" class="main-content"></div>
+    </main>
+  </div>
+
+  <!-- ===================== MODAL UNIVERSAL ===================== -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-dialog" id="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button type="button" id="modal-close" class="icon-btn" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL QR SCANNER ===================== -->
+  <div id="qr-scanner-modal" class="modal-overlay hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Scan QR Code Login</h3>
+        <button type="button" id="qr-scanner-close" class="icon-btn" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small mb-12">Arahkan kamera ke Kartu QR akun Anda, atau pilih gambar QR dari perangkat.</p>
+        <div id="qr-reader" class="qr-reader-box"></div>
+        <div class="mt-16">
+          <label class="btn btn-outline btn-full" for="qr-file-input">Pilih Gambar QR dari Perangkat</label>
+          <input type="file" id="qr-file-input" accept="image/*" class="hidden" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="print-area" class="print-only"></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
