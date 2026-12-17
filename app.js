@@ -2198,17 +2198,27 @@
           const sheetName = wb.SheetNames.includes("Data_Siswa") ? "Data_Siswa" : wb.SheetNames[0];
           const aoa = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
 
-          // Cari baris header (yang memuat kata NIS atau Nama)
-          let headerIdx = aoa.findIndex((row) => row.some((c) => /nis|id siswa/i.test(String(c))) && row.some((c) => /nama/i.test(String(c))));
-          if (headerIdx === -1) headerIdx = 0;
+          // Cari baris header asli (NIS dan Nama di kolom berbeda, bukan kalimat petunjuk)
+          let headerIdx = aoa.findIndex((row) => {
+            const iNis = row.findIndex((c) => {
+              const t = String(c).trim();
+              return t.length <= 40 && /\b(nis|id siswa)\b/i.test(t);
+            });
+            const iNama = row.findIndex((c) => {
+              const t = String(c).trim();
+              return t.length <= 40 && /\bnama\b/i.test(t);
+            });
+            return iNis !== -1 && iNama !== -1 && iNis !== iNama;
+          });
+          if (headerIdx === -1) headerIdx = 3;
           const headers = aoa[headerIdx].map((h) => String(h).toLowerCase().trim());
 
           const findCol = (regex, fallback) => {
-            const i = headers.findIndex((h) => regex.test(h));
+            const i = headers.findIndex((h) => h.length <= 40 && regex.test(h));
             return i !== -1 ? i : fallback;
           };
-          const cId = findCol(/nis|id/, 1);
-          const cNama = findCol(/nama/, 2);
+          const cId = findCol(/^(nis|id)/, 1);
+          const cNama = findCol(/^nama/, 2);
           const cGender = findCol(/l\/p|gender|kelamin/, 3);
           const cPdbk = findCol(/pdbk/, 4);
           const cKelas = findCol(/kelas/, 5);
