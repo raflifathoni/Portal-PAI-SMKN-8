@@ -1250,7 +1250,16 @@
     qs("#user-name").textContent = user.nama || user.id;
     qs("#user-sub").textContent = user.role === "siswa" ? `NIS ${user.id} • ${user.kelas || ""} ${user.jurusan || ""}` : `ID: ${user.id}`;
 
-    state.activePage = user.role === "admin" ? "admin_dashboard" : user.role === "guru" ? "guru_dashboard" : "siswa_dashboard";
+    const defaultPage = user.role === "admin" ? "admin_dashboard" : user.role === "guru" ? "guru_dashboard" : "siswa_dashboard";
+  const fromHash = parseRouteFromHash();
+  if (fromHash && isPageAllowedForRole(fromHash.page, user.role)) {
+    state.activePage = fromHash.page;
+    state.adminOpenRombelId = fromHash.page === "admin_rombel" ? (fromHash.folderId || null) : null;
+  } else {
+    state.activePage = defaultPage;
+    state.adminOpenRombelId = null;
+  }
+  pushNavHistory(true);
     showToast(`Selamat datang, ${user.nama || user.id}!`, "success");
     syncAndRender();
   }
@@ -1262,6 +1271,7 @@
     state.dirtyNilai = {};
     state.dirtyAbsensi = {};
     localStorage.removeItem(SESSION_KEY);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
     qs("#app-shell").classList.add("hidden");
     qs("#login-view").classList.remove("hidden");
     qs("#login-password").value = "";
@@ -1292,6 +1302,43 @@
     }
     renderSidebar();
     renderCurrentPage();
+  }
+
+  function buildRouteHash(page, folderId) {
+    return folderId ? `#${page}:${encodeURIComponent(folderId)}` : `#${page}`;
+  }
+
+  function parseRouteFromHash() {
+    const raw = window.location.hash.replace(/^#/, "");
+    if (!raw || raw === "admin-portal") return null;
+    const [page, ...rest] = raw.split(":");
+    const folderId = rest.length ? decodeURIComponent(rest.join(":")) : null;
+    return { page, folderId };
+  }
+
+  function isPageAllowedForRole(page, role) {
+    if (!page) return false;
+    if (role === "admin") return ["admin_dashboard", "admin_guru", "admin_rombel", "admin_settings"].includes(page);
+    if (role === "guru") return ["guru_dashboard", "guru_kelas", "guru_matriks_nilai", "guru_matriks_absensi", "guru_bobot_rekap", "guru_materi", "guru_ujian", "guru_akun"].includes(page);
+    return ["siswa_dashboard", "siswa_nilai", "siswa_absensi", "siswa_materi", "siswa_ujian", "siswa_qr"].includes(page);
+  }
+
+  function pushNavHistory(replace = false) {
+    if (!state.session) return;
+    const navState = {
+      page: state.activePage,
+      folderId: state.activePage === "admin_rombel" ? state.adminOpenRombelId : null,
+    };
+    const hash = buildRouteHash(navState.page, navState.folderId);
+    if (replace) {
+      history.replaceState(navState, "", hash);
+    } else if (
+      !history.state ||
+      history.state.page !== navState.page ||
+      history.state.folderId !== navState.folderId
+    ) {
+      history.pushState(navState, "", hash);
+    }
   }
 
   /* ===================== SIDEBAR NAVIGATION (WITH ACCORDION) ===================== */
@@ -1374,6 +1421,7 @@
         if (target === "admin_rombel") state.adminOpenRombelId = null;
         if (["guru_matriks_nilai", "guru_matriks_absensi", "guru_bobot_rekap"].includes(target)) state.guruMenuOpen = true;
         state.activePage = target;
+        pushNavHistory();
         closeMobileSidebar();
         renderSidebar();
         renderCurrentPage();
@@ -1748,6 +1796,7 @@
 
       qsa(".js-open-folder", grid).forEach((b) => b.addEventListener("click", () => {
         state.adminOpenRombelId = b.dataset.id;
+        pushNavHistory();
         renderAdminRombel();
       }));
       qsa(".js-edit-folder", grid).forEach((b) => b.addEventListener("click", () => openRombelFormModal(rombel.find((r) => r.id === b.dataset.id))));
@@ -1895,7 +1944,7 @@
     draw();
     qs("#filter-folder-siswa-q").addEventListener("input", draw);
     qs("#filter-folder-flag").addEventListener("change", draw);
-    qs("#btn-back-folders").addEventListener("click", () => { state.adminOpenRombelId = null; renderAdminRombel(); });
+    qs("#btn-back-folders").addEventListener("click", () => { state.adminOpenRombelId = null; pushNavHistory(); renderAdminRombel(); });
     qs("#btn-add-siswa-inside").addEventListener("click", () => openSiswaFormModal(null, isUnassigned ? "" : folder.id));
     qs("#btn-import-inside").addEventListener("click", () => openBulkImportModal(isUnassigned ? "__AUTO__" : folder.id));
     if (qs("#btn-promote-inside")) qs("#btn-promote-inside").addEventListener("click", () => openPromoteRombelModal(folder));
@@ -2516,14 +2565,14 @@
       state.selectedSemester = Number(b.dataset.sem || 1);
       state.guruMenuOpen = true;
       state.activePage = "guru_matriks_nilai";
-      renderSidebar(); renderCurrentPage();
+      pushNavHistory(); renderSidebar(); renderCurrentPage();
     }));
     qsa(".js-jump-absen").forEach((b) => b.addEventListener("click", () => {
       state.selectedRombelId = b.dataset.id;
       state.selectedSemester = Number(b.dataset.sem || 1);
       state.guruMenuOpen = true;
       state.activePage = "guru_matriks_absensi";
-      renderSidebar(); renderCurrentPage();
+      pushNavHistory(); renderSidebar(); renderCurrentPage();
     }));
   }
 
@@ -2598,8 +2647,8 @@
       </div>
     `;
     qs("#gk-sel-rombel").addEventListener("change", (e) => { state.selectedRombelId = e.target.value; renderGuruKelas(); });
-    qs("#gk-go-nilai").addEventListener("click", () => { state.selectedSemester = Number(activeRmb.semester || 1); state.activePage = "guru_matriks_nilai"; renderSidebar(); renderCurrentPage(); });
-    qs("#gk-go-absen").addEventListener("click", () => { state.selectedSemester = Number(activeRmb.semester || 1); state.activePage = "guru_matriks_absensi"; renderSidebar(); renderCurrentPage(); });
+    qs("#gk-go-nilai").addEventListener("click", () => { state.selectedSemester = Number(activeRmb.semester || 1); state.activePage = "guru_matriks_nilai"; pushNavHistory(); renderSidebar(); renderCurrentPage(); });
+    qs("#gk-go-absen").addEventListener("click", () => { state.selectedSemester = Number(activeRmb.semester || 1); state.activePage = "guru_matriks_absensi"; pushNavHistory(); renderSidebar(); renderCurrentPage(); });
   }
 
   /* ===================== GURU: MATRIKS NILAI (SPREADSHEET-LIKE) ===================== */
@@ -3431,7 +3480,7 @@
     `;
 
     if (qs("#go-siswa-ujian")) {
-      qs("#go-siswa-ujian").addEventListener("click", () => { state.activePage = "siswa_ujian"; renderSidebar(); renderCurrentPage(); });
+      qs("#go-siswa-ujian").addEventListener("click", () => { state.activePage = "siswa_ujian"; pushNavHistory(); renderSidebar(); renderCurrentPage(); });
     }
 
     if (window.Chart) {
@@ -3730,6 +3779,22 @@
     qs("#sidebar-backdrop").addEventListener("click", closeMobileSidebar);
     qs("#btn-refresh-data").addEventListener("click", () => syncAndRender());
     qs("#btn-logout").addEventListener("click", logout);
+
+    window.addEventListener("popstate", (e) => {
+      if (!state.session) return;
+      const target = e.state && isPageAllowedForRole(e.state.page, state.session.role)
+        ? e.state
+        : parseRouteFromHash();
+      if (!target || !isPageAllowedForRole(target.page, state.session.role)) return;
+      state.activePage = target.page;
+      state.adminOpenRombelId = target.page === "admin_rombel" ? (target.folderId || null) : null;
+      if (["guru_matriks_nilai", "guru_matriks_absensi", "guru_bobot_rekap"].includes(target.page)) {
+        state.guruMenuOpen = true;
+      }
+      closeMobileSidebar();
+      renderSidebar();
+      renderCurrentPage();
+    });
 
     updateLoginUI();
     loadPublicLoginBanner();
