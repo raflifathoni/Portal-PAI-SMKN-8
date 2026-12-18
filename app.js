@@ -1937,7 +1937,13 @@
         if (!confirm(`Hapus siswa ${b.dataset.id} beserta seluruh nilai & absensinya?`)) return;
         const res = await apiCall("adminDeleteSiswa", { id: b.dataset.id });
         showToast(res.message, res.ok ? "success" : "error");
-        if (res.ok) syncAndRender();
+        if (res.ok) {
+          const delId = String(b.dataset.id);
+          state.data.siswa = (state.data.siswa || []).filter((x) => String(x.id) !== delId);
+          state.data.nilai = (state.data.nilai || []).filter((x) => String(x.siswaId) !== delId);
+          state.data.absensi = (state.data.absensi || []).filter((x) => String(x.siswaId) !== delId);
+          renderAdminRombel();
+        }
       }));
     };
 
